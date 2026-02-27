@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Hindi IPTV Player</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <style>
+        body { margin: 0; padding: 15px; background: #0a0a0a; color: white; font-family: Arial; }
+        .container { max-width: 800px; margin: auto; }
+        h2 { color: #00ff88; border-left: 4px solid #00ff88; padding-left: 12px; }
+        .status { background: #1a1a1a; padding: 12px; border-radius: 8px; margin: 15px 0; text-align: center; }
+        select { width: 100%; padding: 12px; background: #1a1a1a; color: white; border: 1px solid #333; border-radius: 8px; margin: 10px 0; }
+        video { width: 100%; background: black; border-radius: 12px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>🇮🇳 हिंदी आईपीटीवी</h2>
+        <div class="status" id="status">चैनल लोड हो रहे हैं...</div>
+        
+        <select id="channelSelect" onchange="playChannel()">
+            <option value="">📺 चैनल चुनें</option>
+        </select>
+        
+        <video id="video" controls></video>
+    </div>
+
+    <script>
+    // तुम्हारा वर्कर यूआरएल - यही रहेगा
+    const WORKER_URL = 'https://hindi-proxy.yashkumar20800.workers.dev';
+    
+    async function loadChannels() {
+        try {
+            const response = await fetch(WORKER_URL);
+            const data = await response.text();
+            
+            const lines = data.split('\n');
+            const channels = [];
+            
+            for(let i = 0; i < lines.length; i++) {
+                if(lines[i].startsWith('#EXTINF:')) {
+                    let name = lines[i].split(',').pop() || 'Unknown';
+                    name = name.replace(/[",]/g, '').trim();
+                    
+                    let url = lines[i+1];
+                    if(url && url.startsWith('http')) {
+                        channels.push({name, url: url.trim()});
+                    }
+                }
+            }
+            
+            const select = document.getElementById('channelSelect');
+            channels.forEach(ch => {
+                const option = document.createElement('option');
+                option.value = ch.url;
+                option.text = ch.name;
+                select.appendChild(option);
+            });
+            
+            document.getElementById('status').innerText = `✅ ${channels.length} चैनल लोड हुए`;
+            
+        } catch(error) {
+            document.getElementById('status').innerText = '❌ लोड नहीं हो सके';
+            console.error(error);
+        }
+    }
+    
+    function playChannel() {
+        const select = document.getElementById('channelSelect');
+        const video = document.getElementById('video');
+        const url = select.value;
+        
+        if(!url) return;
+        
+        document.getElementById('status').innerText = '⏳ चैनल शुरू...';
+        
+        if (Hls.isSupported()) {
+            if (window.hls) window.hls.destroy();
+            window.hls = new Hls();
+            window.hls.loadSource(url);
+            window.hls.attachMedia(video);
+            window.hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                video.play();
+                document.getElementById('status').innerText = '▶️ चल रहा है';
+            });
+        } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+            video.src = url;
+            video.addEventListener('loadedmetadata', () => {
+                video.play();
+                document.getElementById('status').innerText = '▶️ चल रहा है';
+            });
+        }
+    }
+    
+    loadChannels();
+    </script>
+</body>
+</html>
